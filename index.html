@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Beehive - Dashboard</title>
-    <!-- L'Bibliothèque dyal les icônes -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
     
     <style>
@@ -29,6 +28,7 @@
             justify-content: center; 
             width: 100%;
             max-width: 900px;
+            margin-bottom: 30px;
         }
 
         .card { 
@@ -39,50 +39,21 @@
             min-width: 220px; 
             text-align: center; 
             box-shadow: 0 10px 20px rgba(0,0,0,0.05); 
-            transition: transform 0.3s ease;
             border-top: 5px solid transparent;
         }
 
-        .card:hover { transform: translateY(-5px); }
+        .card i { font-size: 3rem; margin-bottom: 10px; }
+        .card.temp { border-color: #e74c3c; } .card.temp i { color: #e74c3c; }
+        .card.hum { border-color: #3498db; } .card.hum i { color: #3498db; }
+        .card.poids { border-color: #2ecc71; } .card.poids i { color: #2ecc71; }
 
-        .card i { 
-            font-size: 3rem; 
-            margin-bottom: 10px; 
-        }
-
-        /* Les couleurs dyal kol card */
-        .card.temp { border-color: #e74c3c; } /* 7mer */
-        .card.temp i { color: #e74c3c; }
-
-        .card.hum { border-color: #3498db; } /* Zre9 */
-        .card.hum i { color: #3498db; }
-
-        .card.poids { border-color: #2ecc71; } /* Khder */
-        .card.poids i { color: #2ecc71; }
-
-        .label { 
-            font-size: 1.1rem; 
-            color: #7f8c8d; 
-            text-transform: uppercase; 
-            letter-spacing: 1px; 
-            margin-bottom: 10px;
-        }
-
-        .value { 
-            font-size: 2.5rem; 
-            font-weight: bold; 
-            color: #2c3e50; 
-        }
-
-        .unit { 
-            font-size: 1rem; 
-            color: #95a5a6; 
-            font-weight: normal;
-        }
+        .label { font-size: 1.1rem; color: #7f8c8d; text-transform: uppercase; margin-bottom: 10px; }
+        .value { font-size: 2.5rem; font-weight: bold; color: #2c3e50; }
+        .unit { font-size: 1rem; color: #95a5a6; }
 
         #alert { 
             display: none; 
-            margin-top: 30px; 
+            margin-bottom: 30px; 
             padding: 15px 25px; 
             background-color: #e74c3c; 
             color: white; 
@@ -90,16 +61,38 @@
             font-weight: bold; 
             font-size: 1.2rem; 
             box-shadow: 0 4px 15px rgba(231, 76, 60, 0.4);
-            animation: pulse 1.5s infinite;
             align-items: center;
             gap: 10px;
         }
 
-        @keyframes pulse {
-            0% { transform: scale(1); }
-            50% { transform: scale(1.02); }
-            100% { transform: scale(1); }
+        /* L'Bouton dyal Ventilateur */
+        .controls {
+            background: white;
+            padding: 20px 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+            text-align: center;
         }
+
+        .btn-fan {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 15px auto 0;
+            transition: all 0.3s;
+        }
+        
+        .btn-fan:hover { background-color: #2980b9; }
+        .btn-fan.active { background-color: #e74c3c; } /* Loun 7mer ila khdam */
+        
+        .btn-fan i { font-size: 1.5rem; }
 
     </style>
 </head>
@@ -107,6 +100,13 @@
 
     <h1><i class="mdi mdi-hexagon-multiple"></i> Smart Beehive</h1>
 
+    <!-- Zone d'Alertes -->
+    <div id="alert">
+        <i class="mdi mdi-alert"></i>
+        <span id="alert-text">Alerte : --</span>
+    </div>
+
+    <!-- Les Jauges -->
     <div class="container">
         <div class="card temp">
             <i class="mdi mdi-thermometer"></i>
@@ -130,50 +130,65 @@
         </div>
     </div>
 
-    <div id="alert">
-        <i class="mdi mdi-alert"></i>
-        <span id="alert-text">Alerte : --</span>
+    <!-- Bouton de Commande -->
+    <div class="controls">
+        <h2>Contrôle du Ventilateur</h2>
+        <button class="btn-fan" id="btnFan" onclick="toggleFan()">
+            <i class="mdi mdi-fan"></i> <span id="fanStatus">Allumer</span>
+        </button>
     </div>
 
     <script>
-        // --- L'Connexion m3a Node-RED (WebSocket) ---
+        // --- 1. Connexion WebSocket pour RECEVOIR les données ---
         const ws = new WebSocket("ws://localhost:1880/ws");
-
-        ws.onopen = function() {
-            console.log("✅ Connecté à Node-RED");
-        };
 
         ws.onmessage = function(event) {
             try {
                 const data = JSON.parse(event.data);
                 
-                // Update l page web m3a les animations
-                if (data.temp !== undefined) {
-                    document.getElementById('temp').textContent = parseFloat(data.temp).toFixed(1);
-                }
-                if (data.hum !== undefined) {
-                    document.getElementById('hum').textContent = parseFloat(data.hum).toFixed(1);
-                }
-                if (data.poids !== undefined) {
-                    document.getElementById('poids').textContent = parseFloat(data.poids).toFixed(2);
-                }
+                if (data.temp !== undefined) document.getElementById('temp').textContent = parseFloat(data.temp).toFixed(1);
+                if (data.hum !== undefined) document.getElementById('hum').textContent = parseFloat(data.hum).toFixed(1);
+                if (data.poids !== undefined) document.getElementById('poids').textContent = parseFloat(data.poids).toFixed(2);
 
-                // L'Alertes
-                if (data.alerte !== undefined && data.alerte !== "") {
-                    const alertBox = document.getElementById('alert');
+                // Alertes
+                const alertBox = document.getElementById('alert');
+                if (data.alerte && data.alerte !== "") {
                     document.getElementById('alert-text').textContent = data.alerte;
                     alertBox.style.display = "flex";
                 } else {
-                    document.getElementById('alert').style.display = "none";
+                    alertBox.style.display = "none";
                 }
-            } catch (e) {
-                console.error("Erreur:", e);
-            }
+            } catch (e) { console.error("Erreur:", e); }
         };
 
-        ws.onerror = function(err) {
-            console.error("Erreur WebSocket:", err);
-        };
+        // --- 2. Fonction pour ENVOYER la commande (Ventilateur) ---
+        let isFanOn = false;
+
+        function toggleFan() {
+            isFanOn = !isFanOn; // Bedel l'7ala
+            
+            const btn = document.getElementById('btnFan');
+            const statusText = document.getElementById('fanStatus');
+            const message = isFanOn ? "ON" : "OFF";
+
+            // Bedel l'design dyal l'bouton
+            if (isFanOn) {
+                btn.classList.add('active');
+                statusText.textContent = "Éteindre";
+            } else {
+                btn.classList.remove('active');
+                statusText.textContent = "Allumer";
+            }
+
+            // Sift l'commande l Node-RED
+            fetch("http://localhost:1880/api/fan", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ command: message })
+            })
+            .then(response => console.log("Commande envoyée:", message))
+            .catch(err => console.error("Erreur d'envoi:", err));
+        }
     </script>
 </body>
 </html>

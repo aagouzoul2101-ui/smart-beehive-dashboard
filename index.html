@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Beehive - Dashboard</title>
+    <!-- L'Bibliothèque dyal les icônes -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+    
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { 
+            background-color: #f4f7f6; 
+            display: flex; 
+            flex-direction: column;
+            align-items: center; 
+            justify-content: center; 
+            min-height: 100vh; 
+            padding: 20px;
+        }
+        
+        h1 { color: #2c3e50; margin-bottom: 30px; font-weight: 300; display: flex; align-items: center; gap: 10px; }
+        h1 i { color: #f1c40f; font-size: 2rem; }
+
+        .container { 
+            display: flex; 
+            flex-wrap: wrap; 
+            gap: 20px; 
+            justify-content: center; 
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .card { 
+            background: white; 
+            border-radius: 15px; 
+            padding: 25px; 
+            flex: 1; 
+            min-width: 220px; 
+            text-align: center; 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.05); 
+            transition: transform 0.3s ease;
+            border-top: 5px solid transparent;
+        }
+
+        .card:hover { transform: translateY(-5px); }
+
+        .card i { 
+            font-size: 3rem; 
+            margin-bottom: 10px; 
+        }
+
+        /* Les couleurs dyal kol card */
+        .card.temp { border-color: #e74c3c; } /* 7mer */
+        .card.temp i { color: #e74c3c; }
+
+        .card.hum { border-color: #3498db; } /* Zre9 */
+        .card.hum i { color: #3498db; }
+
+        .card.poids { border-color: #2ecc71; } /* Khder */
+        .card.poids i { color: #2ecc71; }
+
+        .label { 
+            font-size: 1.1rem; 
+            color: #7f8c8d; 
+            text-transform: uppercase; 
+            letter-spacing: 1px; 
+            margin-bottom: 10px;
+        }
+
+        .value { 
+            font-size: 2.5rem; 
+            font-weight: bold; 
+            color: #2c3e50; 
+        }
+
+        .unit { 
+            font-size: 1rem; 
+            color: #95a5a6; 
+            font-weight: normal;
+        }
+
+        #alert { 
+            display: none; 
+            margin-top: 30px; 
+            padding: 15px 25px; 
+            background-color: #e74c3c; 
+            color: white; 
+            border-radius: 10px; 
+            font-weight: bold; 
+            font-size: 1.2rem; 
+            box-shadow: 0 4px 15px rgba(231, 76, 60, 0.4);
+            animation: pulse 1.5s infinite;
+            align-items: center;
+            gap: 10px;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1><i class="mdi mdi-hexagon-multiple"></i> Smart Beehive</h1>
+
+    <div class="container">
+        <div class="card temp">
+            <i class="mdi mdi-thermometer"></i>
+            <div class="label">Température</div>
+            <div class="value" id="temp">--</div>
+            <div class="unit">°C</div>
+        </div>
+
+        <div class="card hum">
+            <i class="mdi mdi-water"></i>
+            <div class="label">Humidité</div>
+            <div class="value" id="hum">--</div>
+            <div class="unit">%</div>
+        </div>
+
+        <div class="card poids">
+            <i class="mdi mdi-scale"></i>
+            <div class="label">Poids</div>
+            <div class="value" id="poids">--</div>
+            <div class="unit">kg</div>
+        </div>
+    </div>
+
+    <div id="alert">
+        <i class="mdi mdi-alert"></i>
+        <span id="alert-text">Alerte : --</span>
+    </div>
+
+    <script>
+        // --- L'Connexion m3a Node-RED (WebSocket) ---
+        const ws = new WebSocket("ws://localhost:1880/ws");
+
+        ws.onopen = function() {
+            console.log("✅ Connecté à Node-RED");
+        };
+
+        ws.onmessage = function(event) {
+            try {
+                const data = JSON.parse(event.data);
+                
+                // Update l page web m3a les animations
+                if (data.temp !== undefined) {
+                    document.getElementById('temp').textContent = parseFloat(data.temp).toFixed(1);
+                }
+                if (data.hum !== undefined) {
+                    document.getElementById('hum').textContent = parseFloat(data.hum).toFixed(1);
+                }
+                if (data.poids !== undefined) {
+                    document.getElementById('poids').textContent = parseFloat(data.poids).toFixed(2);
+                }
+
+                // L'Alertes
+                if (data.alerte !== undefined && data.alerte !== "") {
+                    const alertBox = document.getElementById('alert');
+                    document.getElementById('alert-text').textContent = data.alerte;
+                    alertBox.style.display = "flex";
+                } else {
+                    document.getElementById('alert').style.display = "none";
+                }
+            } catch (e) {
+                console.error("Erreur:", e);
+            }
+        };
+
+        ws.onerror = function(err) {
+            console.error("Erreur WebSocket:", err);
+        };
+    </script>
+</body>
+</html>
